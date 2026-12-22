@@ -1,0 +1,15 @@
+@font-face{font-family:"N Text";src:url(text.woff) format("woff");font-display:swap}
+@font-face{font-family:"N Display";src:url(display.woff) format("woff");font-weight:700;font-display:swap}
+:root{--gut:max(6vw,24px);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:#000}
+body{margin:0;color:#fff;font:18px/1.55 "N Text",Inter,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.28em}
+a:focus-visible{outline:2px solid currentColor;outline-offset:5px}
+h1,h2,p,address{margin:0;font-style:normal}
+h1,h2,.word{font:700 1em/1.1 "N Display","Inter Display",Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em}
+/* Rechtliche Seiten */
+.legal{max-width:720px;margin:0 auto;padding:32px var(--gut) 96px;color:#c9c9c9}
+.legal h1{font-size:clamp(40px,6vw,60px);color:#fff;margin:88px 0 40px;overflow-wrap:anywhere}
+.legal h2{font-size:20px;letter-spacing:-.01em;line-height:1.35;color:#fff;margin:44px 0 10px}
+.legal p{margin:0 0 14px}
