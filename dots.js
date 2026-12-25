@@ -6,23 +6,26 @@ const word = $('h1.word'), letters = $$('h1.word span'), home = $$('h1.word b'),
 const one = $('#one'), two = $('#two'), corner = $('.corner'), works = $$('.work>div');
 const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, st = (v, a, b) => { const u = cl((v - a) / (b - a)); return u * u * (3 - 2 * u); };
 const mix = (a, b, t) => a + (b - a) * t;
-let W, H, maxS, pts = [], links = [], P1, P2, lampX, small;
+let W, H, full, dpr, docH = 0, maxS = 0, netW = 0, netH = 0, pts = [], links = [], P1, P2, lampX, small;
 
 let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
 function layout() {
-  const d = Math.min(devicePixelRatio || 1, 2);
+  const d = Math.min(dpr = devicePixelRatio || 1, 2);
   W = root.clientWidth; H = $('.hold').offsetHeight || innerHeight; small = W <= 760;
-  const full = Math.max(H, innerHeight);
-  cv.width = W * d; cv.height = full * d; cx.setTransform(d, 0, 0, d, 0, 0);
-  maxS = root.scrollHeight - innerHeight;
+  full = Math.max(H, innerHeight);
+  /* Feste Pixelmaße: So wird die Zeichenfläche nie gestreckt, egal wie sich das Fenster ändert */
+  cv.width = Math.round(W * d); cv.height = Math.round(full * d); cv.style.width = W + 'px'; cv.style.height = full + 'px';
+  cx.setTransform(cv.width / W, 0, 0, cv.height / full, 0, 0);
   P1 = small ? [40, H * .2] : [W * .2, H * .27];
   P2 = small ? [W - 40, H * .7] : [W * .7, H * .66];
   lampX = small ? 32 : W * .2;
   const put = (el, x, y, right) => { el.style.top = y + 'px'; el.style.left = right ? 'auto' : x + 'px'; el.style.right = right ? W - x + 'px' : 'auto'; el.style.textAlign = right ? 'right' : 'left'; };
   if (small) { put(one, P1[0] + 26, P1[1] - 44); put(two, P2[0] - 26, P2[1] + 2, true); }
   else { put(one, P1[0] - 6, P1[1] - 30 - one.offsetHeight); put(two, P2[0] + 6, P2[1] + 30, true); }
-  /* Ein Netz, das man nur sieht, wo Licht hinfällt */
+  /* Ein Netz, das man nur sieht, wo Licht hinfällt. Bei kleinen Höhenänderungen bleibt es, wie es ist */
+  if (netW === W && Math.abs(netH - H) < 120) return;
+  netW = W; netH = H;
   seed = 11; pts = []; links = [];
   const n = Math.round(W * H / 9500), span = H * 1.3;
   for (let i = 0; i < n; i++) pts.push([rnd() * W, rnd() * span, .6 + rnd() * 1.1, rnd() * 6.3]);
@@ -42,9 +45,14 @@ let mx = -9999, my = -9999, mouse = 0, over = 0, th = 0, om = 0, ps = scrollY, t
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (root.clientWidth !== W || Math.max($('.hold').offsetHeight, innerHeight) !== full || devicePixelRatio !== dpr) layout();
+  /* Wird die Seite länger oder kürzer, bleibt man an derselben Stelle der Geschichte, auch ganz unten */
+  const dh = root.scrollHeight, mx1 = dh - innerHeight;
+  if (docH && Math.abs(dh - docH) > 1 && maxS > 0 && ps > 0) { scrollTo(0, ps / maxS * mx1); ps = scrollY; }
+  docH = dh; maxS = mx1;
   const dt = Math.min(.05, (now - pt) / 1000 || .016); pt = now;
   const time = (now - t0) / 1000, s = scrollY, t = s / H / .72;
-  /* t zählt die Bühne: 0 Name, 1 dunkel, 2 two Punkte, 3 Gerade, 5 Lampe */
+  /* t zählt die Bühne: 0 Name, 1 dunkel, 2 zwei Punkte, 3 Gerade, 5 Lampe */
   const dusk = .3 * st(time, 1.2, 7), dark = Math.max(dusk, st(t, .06, .62));
   const e = st(s, maxS - H * .72, maxS - H * .12);                 /* Heimkehr */
   const g = Math.round(210 * (1 - dark)), ink = Math.round(255 * st(dark, .47, .53));
@@ -69,24 +77,24 @@ function frame(now) {
   const f = first ? 1 : 1 - Math.exp(-dt * 11); first = false;
   for (let i = 0; i < 3; i++) { A[i] += (ta[i] - A[i]) * f; B[i] += (tb[i] - B[i]) * f; }
 
-  /* Ein Tropfen: der twote Punkt fällt aus dem Namen und bildet sich neu */
+  /* Ein Tropfen: der zweite Punkt fällt aus dem Namen und bildet sich neu */
   let drop = 0, da = 1; const idle = 1 - cl(t / .06);
   if (idle > 0 && time > 3) { const q = (time - 3) % 6.5; if (q < 1.15) drop = 760 * q * q * idle * H / 800; else if (q < 2.4) da = mix(1, st(q, 1.35, 2.4), idle); }
 
   const lamp = l * (1 - st(e, 0, .5));
   over += ((dark > .6 ? mouse : 0) - over) * (1 - Math.exp(-dt * 5));
-  cx.clearRect(0, 0, W, cv.height);
+  cx.clearRect(0, 0, W, full);
   const night = st(dark, .7, 1);
 
   /* Lichtschein der Lampe */
   if (lamp > .01) {
     const r = Math.max(W, H) * .5, gr = cx.createRadialGradient(B[0], B[1], 0, B[0], B[1], r);
     gr.addColorStop(0, `rgba(255,255,255,${.2 * lamp})`); gr.addColorStop(.12, `rgba(255,255,255,${.085 * lamp})`); gr.addColorStop(.45, `rgba(255,255,255,${.025 * lamp})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    cx.fillStyle = gr; cx.fillRect(0, 0, W, cv.height);
+    cx.fillStyle = gr; cx.fillRect(0, 0, W, full);
   }
   /* Netz */
   if (night > .01) {
-    const span = H * 1.3, X = [], Y = [], G = [], base = .05, bright = small ? .05 : .2, lr = small ? 200 : 300;
+    const span = netH * 1.3, X = [], Y = [], G = [], base = .05, bright = small ? .05 : .2, lr = small ? 200 : 300;
     for (const p of pts) {
       const x = p[0] + Math.sin(time * .17 + p[3]) * 7, y = ((p[1] - s * .22 + Math.cos(time * .15 + p[3]) * 7) % span + span) % span - H * .15;
       const q = Math.hypot(x - B[0], y - B[1]), c = Math.hypot(x - mx, y - my);
@@ -109,7 +117,7 @@ function frame(now) {
     cx.globalAlpha = la * .6; cx.strokeStyle = '#fff'; cx.lineWidth = 1.2; cx.beginPath();
     cx.moveTo(A[0] - ux * e1, A[1] - uy * e1); cx.lineTo(A[0] + ux * (n * grow + e2), A[1] + uy * (n * grow + e2)); cx.stroke(); cx.globalAlpha = 1;
   }
-  /* Die two Punkte */
+  /* Die zwei Punkte */
   cx.fillStyle = `rgb(${ink},${ink},${ink})`;
   cx.beginPath(); cx.arc(A[0], A[1], A[2], 0, 6.29); cx.fill();
   cx.globalAlpha = da; cx.beginPath(); cx.arc(B[0], B[1] + drop, B[2], 0, 6.29); cx.fill(); cx.globalAlpha = 1;
@@ -125,8 +133,7 @@ function frame(now) {
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX; my = e.clientY; mouse = 1; } });
 root.addEventListener('pointerleave', () => mouse = 0);
 const start = () => {
-  layout(); t0 = pt = performance.now(); let w = W, h = innerHeight;
-  addEventListener('resize', () => { if (root.clientWidth !== w || Math.abs(innerHeight - h) > 90) { w = root.clientWidth; h = innerHeight; layout(); } else maxS = root.scrollHeight - innerHeight; });
+  layout(); t0 = pt = performance.now();
   requestAnimationFrame(frame);
 };
 Promise.race([Promise.all([document.fonts.load('700 40px "N Display"', 'Nesırı'), document.fonts.load('20px "N Text"')]), new Promise(r => setTimeout(r, 2500))]).then(start, start);
